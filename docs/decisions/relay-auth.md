@@ -27,7 +27,7 @@ We select a **Host-initiated, Backend-approved Token model** for relay authentic
 ### Relay Limits
 To prevent server exhaustion, the Go server will enforce the following limits:
 - **Max Concurrent Relay Sessions**: `5` concurrent sessions globally.
-- **Max File Size**: `50 MB` per file transferred via relay (direct P2P remains unlimited).
+- **Max File Size**: `250 MB` per file transferred via relay (direct P2P remains unlimited).
 - **Bandwidth throttling**: Max `1 MB/s` transfer speed per relay connection.
 - **Max Session Duration**: `10 minutes` timeout per session.
 
@@ -35,4 +35,4 @@ To prevent server exhaustion, the Go server will enforce the following limits:
 
 ## 3. Rationale & Trade-offs
 - **Why this model?** It leverages the existing trust established when joining the room (possessing the 3-word code), avoids adding user accounts/login, and prevents unauthorized clients from connecting directly to `/relay` since the backend must approve the session in advance.
-- **Why these limits?** Exposing a server on a developer machine requires tight bounds. A 50MB file size limit and 1MB/s speed limit allow documents/images to be shared via relay while protecting the developer's network and preventing server out-of-memory crashes.
+- **Why these limits?** Exposing a server on a developer machine requires tight bounds. A 250MB file size limit and 1MB/s speed limit allow documents/images to be shared via relay while protecting the developer's network and preventing server out-of-memory crashes.

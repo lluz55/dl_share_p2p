@@ -158,7 +158,7 @@ func (rm *RelayManager) runBridge(s *ApprovedRelay) {
 	}()
 
 	const (
-		maxBytes     int64         = 52428800    // 50 MB max file size limit
+		maxBytes     int64         = 262144000   // 250 MB max file size limit
 		bandwidthLimit             = 1048576     // 1 MB/s max speed limit
 		sessionTimeout             = 10 * time.Minute
 	)
@@ -192,7 +192,7 @@ func (rm *RelayManager) runBridge(s *ApprovedRelay) {
 
 			// 1. Max File Size Enforcement
 			if bytesTransmitted > maxBytes {
-				errChan <- errors.New("max file size limit exceeded (50MB)")
+				errChan <- errors.New("max file size limit exceeded (250MB)")
 				return
 			}
 
