@@ -66,6 +66,7 @@ let currentFile: File | null = null;
 let guestTransferStartTime: number | null = null;
 let html5QrCode: Html5Qrcode | null = null;
 let scannerActive = false;
+let currentPathLabel = "Connecting (serverless)…";
 
 // Track active guests (only used when role === "host")
 interface GuestInfo {
@@ -118,7 +119,7 @@ function updateHostGlobalStatus(): void {
     if (connectingCount > 0) {
       updateStatusBadge("connecting", "Peers connecting...");
     } else {
-      updateStatusBadge("waiting", "Waiting for peers...");
+      updateStatusBadge("waiting", currentPathLabel);
     }
   }
 }
@@ -258,6 +259,7 @@ function resetToLobby(): void {
   currentFile = null;
   guestTransferStartTime = null;
   activeGuests.clear();
+  currentPathLabel = "Connecting (serverless)…";
   fileInput.value = "";
   fileDetails.textContent = "Click to browse your files";
   sendFileBtn.disabled = true;
@@ -469,6 +471,7 @@ orchestrator.onReceiveComplete = (metadata, blob) => {
 };
 
 orchestrator.onPathLabel = (label) => {
+  currentPathLabel = label;
   statusText.textContent = label;
   infoBanner.style.display = label === "Server relay (NAT)" ? "block" : "none";
 };

@@ -4,7 +4,7 @@
 // of ours. Direct P2P file transfer uses Trystero's native binary action with
 // built-in progress. This transport never touches the Go server.
 
-import { joinRoom, selfId } from "trystero/nostr";
+import { joinRoom, selfId, getRelaySockets } from "trystero/nostr";
 import type { JsonValue, MessageAction } from "trystero/nostr";
 import { RTC_CONFIGURATION } from "./config.js";
 import type { FileMetadata, Transport, TransportEvents, TransportRole } from "./transport.js";
@@ -40,6 +40,7 @@ export class TrysteroTransport implements Transport {
   private room: TrysteroRoom | null = null;
   private fileAction: MessageAction<ArrayBuffer> | null = null;
   private readonly watched = new Set<string>();
+  private relayTimer: number | null = null;
 
   public start(role: TransportRole, code: string): void {
     let room: TrysteroRoom;
@@ -72,16 +73,22 @@ export class TrysteroTransport implements Transport {
 
     room.onPeerJoin = (peerId) => {
       this.events.onPeerState?.(peerId, "connected");
+      this.events.onActivePath?.(this.label);
       this.watchPeer(peerId);
     };
 
     room.onPeerLeave = (peerId) => {
       this.watched.delete(peerId);
       this.events.onPeerState?.(peerId, "closed");
+      if (this.watched.size === 0) {
+        this.updateRelayStatus();
+      }
     };
 
     // Room is up; report our own id immediately (Trystero's selfId is stable).
     this.events.onReady?.(role, selfId);
+
+    this.trackRelays();
   }
 
   public async sendFile(peerId: string, file: File): Promise<void> {
@@ -105,12 +112,47 @@ export class TrysteroTransport implements Transport {
   }
 
   public leave(): void {
+    if (this.relayTimer !== null) {
+      window.clearInterval(this.relayTimer);
+      this.relayTimer = null;
+    }
     this.watched.clear();
     this.fileAction = null;
     const room = this.room;
     this.room = null;
     if (room) {
       void room.leave();
+    }
+  }
+
+  private trackRelays(): void {
+    const update = () => this.updateRelayStatus();
+    update();
+    this.relayTimer = window.setInterval(update, 1000);
+  }
+
+  private updateRelayStatus(): void {
+    if (this.watched.size > 0) {
+      return;
+    }
+    const sockets = getRelaySockets();
+    const urls = Object.keys(sockets);
+    if (urls.length === 0) {
+      return;
+    }
+    const totalRelays = urls.length;
+    const connectedRelays = Object.values(sockets).filter(
+      (ws) => ws.readyState === WebSocket.OPEN
+    ).length;
+
+    if (connectedRelays > 0) {
+      this.events.onActivePath?.(
+        `Waiting for peers (connected to ${connectedRelays}/${totalRelays} Nostr relays)`
+      );
+    } else {
+      this.events.onActivePath?.(
+        `Connecting to Nostr relays (0/${totalRelays})…`
+      );
     }
   }
 
