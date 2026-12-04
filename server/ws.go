@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -31,17 +32,21 @@ type connection struct {
 	limiter    *TokenBucket
 }
 
-// getClientIP extracts the client IP from CF-Connecting-IP or RemoteAddr.
+// getClientIP returns the client IP. CF-Connecting-IP is only trusted when the
+// direct peer (r.RemoteAddr) is loopback, i.e. the request came through the
+// local cloudflared tunnel; otherwise the header is attacker-controlled and
+// ignored.
 func getClientIP(r *http.Request) string {
-	if ip := r.Header.Get("CF-Connecting-IP"); ip != "" {
-		return strings.TrimSpace(ip)
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
 	}
-	// Fallback to RemoteAddr (strip port)
-	remoteAddr := r.RemoteAddr
-	if idx := strings.LastIndex(remoteAddr, ":"); idx != -1 {
-		return remoteAddr[:idx]
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		if cf := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cf != "" {
+			return cf
+		}
 	}
-	return remoteAddr
+	return host
 }
 
 // GeneratePeerID generates a unique 16-byte random hex string.

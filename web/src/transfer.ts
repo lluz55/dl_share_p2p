@@ -174,6 +174,21 @@ export class FileReceiver {
 }
 
 /**
+ * Makes a peer-supplied filename safe for use as a download name: strips path
+ * separators, control characters and leading dots, and bounds its length.
+ */
+export function sanitizeFilename(name: string): string {
+  const cleaned = String(name ?? "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/^[.\s]+/, "")
+    .trim()
+    .slice(0, 200);
+  return cleaned || "download";
+}
+
+/**
  * Triggers a download in the browser. Decoupled helper that must be called
  * in a browser context.
  */
@@ -181,7 +196,7 @@ export function triggerDownload(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = name;
+  a.download = sanitizeFilename(name);
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

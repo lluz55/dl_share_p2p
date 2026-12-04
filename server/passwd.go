@@ -68,16 +68,15 @@ func runGenerate(storePath string, args []string) {
 		fmt.Fprintf(os.Stderr, "failed to generate secret: %v\n", err)
 		os.Exit(1)
 	}
-	salt, err := generateSecret(8)
+	hash, err := hashSecretArgon2id(secret)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "failed to generate salt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "failed to hash secret: %v\n", err)
 		os.Exit(1)
 	}
 
 	rec := PasswordRecord{
 		ID:        id,
-		Salt:      salt,
-		Hash:      hashSecret(secret, salt),
+		Hash:      hash,
 		OneTime:   *oneTime,
 		ExpiresAt: expiresAt,
 		CreatedAt: time.Now(),

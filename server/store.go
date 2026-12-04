@@ -3,10 +3,10 @@ package main
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -120,8 +120,15 @@ func (s *PasswordStore) Consume(secret string) bool {
 		if r.ExpiresAt != nil && now.After(*r.ExpiresAt) {
 			continue
 		}
-		expectedHash := hashSecret(secret, r.Salt)
-		if subtle.ConstantTimeCompare([]byte(r.Hash), []byte(expectedHash)) == 1 {
+		if verifySecret(secret, r) {
+			if !strings.HasPrefix(r.Hash, argonPrefix) && !r.OneTime {
+				// Transparently upgrade legacy sha256 records to argon2id.
+				if enc, err := hashSecretArgon2id(secret); err == nil {
+					s.records[i].Hash = enc
+					s.records[i].Salt = ""
+					_ = s.saveLocked()
+				}
+			}
 			if r.OneTime {
 				s.records = append(s.records[:i], s.records[i+1:]...)
 				_ = s.saveLocked()
@@ -132,6 +139,8 @@ func (s *PasswordStore) Consume(secret string) bool {
 	return false
 }
 
+// hashSecret is the LEGACY sha256(secret+salt) scheme, kept only to verify
+// and upgrade existing records; new records use hashSecretArgon2id.
 func hashSecret(secret, salt string) string {
 	h := sha256.New()
 	h.Write([]byte(secret + salt))

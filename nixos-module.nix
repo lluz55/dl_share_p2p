@@ -41,6 +41,17 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = !(builtins.elem "*" cfg.allowedOrigins);
+        message = "services.p2pshare.allowedOrigins must not contain \"*\"; list explicit origins.";
+      }
+      {
+        assertion = !cfg.tunnel.enable || cfg.tunnel.tokenFile != null;
+        message = "services.p2pshare.tunnel.tokenFile must be set when the tunnel is enabled.";
+      }
+    ];
+
     # Define users
     users.users.p2pshare = {
       isSystemUser = true;
@@ -71,13 +82,23 @@ in
         ProtectHome = true;
         NoNewPrivileges = true;
         PrivateTmp = true;
+        PrivateDevices = true;
         ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
         ProtectControlGroups = true;
+        ProtectClock = true;
+        ProtectHostname = true;
+        LockPersonality = true;
+        RestrictSUIDSGID = true;
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        MemoryDenyWriteExecute = true;
         RestrictAddressFamilies = "AF_INET AF_INET6 AF_UNIX";
-        DeviceAllow = [
-          "/dev/null r"
-          "/dev/urandom r"
-        ];
+        CapabilityBoundingSet = "";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+        SystemCallArchitectures = "native";
+        UMask = "0077";
         StateDirectory = "p2pshare";
       } // (lib.optionalAttrs (cfg.secretsFile != null) {
         EnvironmentFile = cfg.secretsFile;
@@ -91,13 +112,14 @@ in
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
         Type = "simple";
+        DynamicUser = true;
+        # systemd copies the secret into a private credentials dir; the token
+        # is passed to cloudflared via TUNNEL_TOKEN, never on the command line.
+        LoadCredential = [ "tunnel-token:${toString cfg.tunnel.tokenFile}" ];
         ExecStart = "${pkgs.writeShellScript "p2pshare-tunnel-start" ''
-          if [ ! -f "${cfg.tunnel.tokenFile}" ]; then
-            echo "Error: tokenFile ${cfg.tunnel.tokenFile} does not exist" >&2
-            exit 1
-          fi
-          TOKEN=$(cat "${cfg.tunnel.tokenFile}")
-          exec ${pkgs.cloudflared}/bin/cloudflared tunnel run --token "$TOKEN"
+          TUNNEL_TOKEN="$(cat "$CREDENTIALS_DIRECTORY/tunnel-token")"
+          export TUNNEL_TOKEN
+          exec ${pkgs.cloudflared}/bin/cloudflared tunnel run
         ''}";
         Restart = "on-failure";
         RestartSec = "5s";
@@ -106,6 +128,19 @@ in
         ProtectHome = true;
         NoNewPrivileges = true;
         PrivateTmp = true;
+        PrivateDevices = true;
+        ProtectKernelTunables = true;
+        ProtectKernelModules = true;
+        ProtectKernelLogs = true;
+        ProtectControlGroups = true;
+        LockPersonality = true;
+        RestrictSUIDSGID = true;
+        RestrictNamespaces = true;
+        RestrictRealtime = true;
+        RestrictAddressFamilies = "AF_INET AF_INET6 AF_UNIX";
+        CapabilityBoundingSet = "";
+        SystemCallFilter = [ "@system-service" "~@privileged" ];
+        SystemCallArchitectures = "native";
       };
     };
   };

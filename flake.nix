@@ -19,7 +19,7 @@
             pname = "p2pshare-server";
             version = "0.1.0";
             src = ./server;
-            vendorHash = "sha256-0Qxw+MUYVgzgWB8vi3HBYtVXSq/btfh4ZfV/m1chNrA=";
+            vendorHash = "sha256-Jlv8wJMQD2q8s35hbxBte9p9NrY0k7dMioDPdLBqe0k=";
 
             postInstall = ''
               mv $out/bin/p2pshare $out/bin/p2pshare-server
